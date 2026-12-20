@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Phone OS</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root{
+    --glass: rgba(18, 22, 34, 0.58);
+    --glass-strong: rgba(14, 17, 28, 0.86);
+    --border: rgba(255,255,255,0.14);
+    --text: #f5f7ff;
+    --muted: rgba(235,240,255,0.68);
+    --accent: #6c8cff;
+    --accent2: #22d3ee;
+    --danger: #ff4d6d;
+    --ok: #22c55e;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0; padding:0; height:100%; width:100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    background:#070912;
+    overflow:hidden;
+    user-select:none;
+  }
+  /* 3D Animated Wallpaper Layer */
+  #bg-layer{
+    position:fixed; inset:0; z-index:0;
+    transition: background 0.6s ease, transform 0.2s ease-out;
+    background: radial-gradient(circle at 20% 20%, #3b2678 0%, transparent 45%),
+                radial-gradient(circle at 80% 30%, #0ea5e9 0%, transparent 40%),
+                radial-gradient(circle at 50% 85%, #ec4899 0%, transparent 45%),
+                #060812;
+    transform: scale(1.06);
+  }
+  #bg-layer::after{
+    content:""; position:absolute; inset:0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.22), rgba(0,0,0,0.52));
+  }
+  .app-shell{
+    position:relative; z-index:1;
+    height:100%; width:100%;
+    display:flex; flex-direction:column;
+    max-width:480px; margin:0 auto;
+  }
+  /* Status Bar */
+  .status-bar{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 18px 4px; font-size:12px; color:rgba(255,255,255,0.88);
+    font-weight:600;
+  }
+  /* Screens */
+  .screen{
+    display:none; flex:1; flex-direction:column;
+    overflow:hidden; padding:8px 16px 14px;
+  }
+  .screen.active{display:flex;}
+
+  /* Home Screen */
+  .clock-widget{
+    text-align:center; margin:18px 0 12px;
+    text-shadow:0 6px 24px rgba(0,0,0,0.5);
+  }
+  .clock-time{font-size:56px; font-weight:700; letter-spacing:-2px; line-height:1;}
+  .clock-date{font-size:14px; color:var(--muted); margin-top:6px; font-weight:500;}
+
+  .wall-pill{
+    display:inline-flex; align-items:center; gap:10px;
+    margin:6px auto 16px; padding:6px 12px;
+    background:var(--glass); border:1px solid var(--border);
+    border-radius:999px; backdrop-filter:blur(16px);
+    font-size:12px;
+  }
+  .wall-pill button{
+    background:rgba(255,255,255,0.12); color:#fff; border:none;
+    width:24px; height:24px; border-radius:50%; cursor:pointer;
+    font-weight:bold;
+  }
+
+  .grid-title{font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); margin:6px 4px 10px;}
+  .icon-grid{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:14px;
+    margin-bottom:16px;
+  }
+  .app-item{
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+    text-decoration:none; color:#fff; cursor:pointer;
+    background:none; border:none; padding:0;
+  }
+  .app-icon{
+    width:58px; height:58px; border-radius:16px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:26px; font-weight:700;
+    background:var(--glass); border:1px solid var(--border);
+    backdrop-filter:blur(14px);
+    box-shadow:0 8px 22px rgba(0,0,0,0.35);
+    transition:transform 0.15s ease;
+  }
+  .app-item:active .app-icon{transform:scale(0.92);}
+  .app-label{font-size:11px; color:rgba(255,255,255,0.9);}
+
+  .ig{background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af,#515bd4);}
+  .wa{background:linear-gradient(135deg,#25d366,#128c7e);}
+  .yt{background:linear-gradient(135deg,#ff0000,#b30000);}
+  .sc{background:linear-gradient(135deg,#fffc00,#e6c800); color:#111;}
+
+  .dock{
+    margin-top:auto;
+    display:flex; justify-content:space-around; align-items:center;
+    padding:12px 10px;
+    background:var(--glass); border:1px solid var(--border);
+    border-radius:26px; backdrop-filter:blur(22px);
+    box-shadow:0 12px 32px rgba(0,0,0,0.45);
+  }
+  .dock .app-icon{width:50px; height:50px; font-size:22px; border-radius:14px;}
+
+  /* Common Tool Header */
+  .top-bar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:6px 4px 12px; gap:8px;
+  }
+  .btn{
+    background:var(--glass); color:#fff; border:1px solid var(--border);
+    border-radius:12px; padding:8px 12px; font-size:13px; cursor:pointer;
+    backdrop-filter:blur(12px);
+  }
+  .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2)); border:none; color:#04101f; font-weight:700;}
+  .btn-danger{background:var(--danger); border:none; color:#fff; font-weight:600;}
+  .btn-ok{background:var(--ok); border:none; color:#04170b; font-weight:700;}
+
+  .glass-card{
+    background:var(--glass-strong); border:1px solid var(--border);
+    border-radius:20px; padding:14px; backdrop-filter:blur(20px);
+  }
+
+  /* Wallpaper Gallery */
+  .cat-tabs{display:flex; gap:8px; overflow-x:auto; padding-bottom:10px; scrollbar-width:none;}
+  .cat-tab{
+    white-space:nowrap; padding:7px 14px; border-radius:999px;
+    background:var(--glass); border:1px solid var(--border);
+    color:#fff; font-size:12px; cursor:pointer;
+  }
+  .cat-tab.active{background:#fff; color:#090d1a; font-weight:700;}
+  .wall-grid{
+    flex:1; overflow-y:auto; display:grid; grid-template-columns:1fr 1fr; gap:12px;
+    padding-bottom:18px;
+  }
+  .wall-card{
+    height:150px; border-radius:18px; position:relative; overflow:hidden;
+    border:2px solid transparent; cursor:pointer;
+    transition:transform 0.2s ease, border-color 0.2s ease;
+  }
+  .wall-card:hover{transform:perspective(500px) rotateX(4deg) rotateY(-4deg) scale(1.02);}
+  .wall-card.selected{border-color:#22d3ee;}
+  .wall-card span{
+    position:absolute; bottom:8px; left:8px; right:8px;
+    font-size:11px; font-weight:600;
+    background:rgba(0,0,0,0.45); padding:4px 8px; border-radius:8px;
+    backdrop-filter:blur(6px);
+  }
+
+  /* Calendar */
+  .cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:6px; text-align:center; margin-top:10px;}
+  .cal-day-name{font-size:11px; color:var(--muted); padding:4px 0;}
+  .cal-cell{
+    padding:10px 0; border-radius:10px; font-size:13px;
+    background:rgba(255,255,255,0.04);
+  }
+  .cal-cell.today{background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#05101f; font-weight:800;}
+
+  /* Compass */
+  .compass-wrap{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;}
+  .compass-dial{
+    width:230px; height:230px; border-radius:50%;
+    border:3px solid rgba(255,255,255,0.22);
+    background:radial-gradient(circle, rgba(255,255,255,0.08), rgba(0,0,0,0.5));
+    position:relative; display:flex; align-items:center; justify-content:center;
+    box-shadow:0 16px 40px rgba(0,0,0,0.5);
+  }
+  .compass-needle{
+    position:absolute; width:6px; height:160px;
+    background:linear-gradient(180deg, #ff4d6d 0% 50%, #e5e7eb 50% 100%);
+    border-radius:4px; transition:transform 0.15s linear;
+  }
+  .c-label{position:absolute; font-weight:700; font-size:14px;}
+  .c-n{top:10px; color:#ff4d6d;} .c-s{bottom:10px;} .c-e{right:14px;} .c-w{left:14px;}
+
+  /* Calculator */
+  .calc-display{
+    flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:flex-end;
+    padding:16px 12px; font-size:48px; font-weight:600; word-break:break-all;
+  }
+  .calc-sub{font-size:14px; color:var(--muted); min-height:20px; margin-bottom:6px;}
+  .calc-keys{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; padding-bottom:10px;}
+  .c-key{
+    height:64px; border-radius:18px; border:1px solid var(--border);
+    background:rgba(255,255,255,0.08); color:#fff; font-size:22px; font-weight:600;
+    cursor:pointer;
+  }
+  .c-key.op{background:rgba(108,140,255,0.28); color:#b9cbff;}
+  .c-key.eq{background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#04101f; border:none;}
+  .c-key:active{transform:scale(0.95);}
+
+  /* Vault & Chat */
+  .input{
+    width:100%; padding:10px 12px; border-radius:12px;
+    background:rgba(255,255,255,0.08); border:1px solid var(--border);
+    color:#fff; font-size:14px; outline:none;
+  }
+  .banner-approve{
+    background:rgba(245,158,11,0.18); border:1px solid #f59e0b;
+    border-radius:14px; padding:10px; margin-bottom:8px;
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .chat-messages{
+    flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px;
+    padding:8px 2px;
+  }
+  .msg{
+    max-width:80%; padding:9px 12px; border-radius:14px;
+    font-size:14px; line-height:1.35; word-wrap:break-word;
+  }
+  .msg.me{align-self:flex-end; background:linear-gradient(135deg,#4f46e5,#0ea5e9); color:#fff;}
+  .msg.them{align-self:flex-start; background:rgba(255,255,255,0.12);}
+  .msg.sys{align-self:center; font-size:11px; color:var(--muted); background:rgba(255,255,255,0.05); padding:4px 10px;}
+  .msg-meta{font-size:10px; opacity:0.7; margin-top:4px; text-align:right;}
+  .msg img{max-width:100%; border-radius:10px; display:block; margin-top:4px; pointer-events:none;}
+  .chat-input-row{display:flex; gap:6px; align-items:center; padding-top:8px;}
+
+  /* Video Overlay */
+  #video-overlay{
+    display:none; position:fixed; inset:0; z-index:99;
+    background:#05070e; flex-direction:column; justify-content:space-between; padding:18px;
+  }
+  #video-overlay.active{display:flex;}
+  .vid-box{
+    position:relative; flex:1; border-radius:18px; overflow:hidden; background:#111827; margin:8px 0;
+  }
+  video{width:100%; height:100%; object-fit:cover;}
+  #local-video{
+    position:absolute; width:110px; height:150px; bottom:12px; right:12px;
+    border-radius:12px; border:2px solid rgba(255,255,255,0.5); z-index:2;
+  }
+  .vid-controls{display:flex; justify-content:center; gap:14px; padding:10px;}
+</style>
+</head>
+<body>
+
+<div id="bg-layer"></div>
+
+<div class="app-shell">
+  <div class="status-bar">
+    <span id="sb-time">12:00</span>
+    <span>5G • 100%</span>
+  </div>
+
+  <!-- 1. HOME SCREEN -->
+  <section id="scr-home" class="screen active">
+    <div class="clock-widget">
+      <div class="clock-time" id="home-clock">12:00</div>
+      <div class="clock-date" id="home-date">Monday, 1 Jan</div>
+    </div>
+
+    <div class="wall-pill">
+      <button onclick="cycleWall(-1)">‹</button>
+      <span id="wall-name">Cosmic Nebula 3D</span>
+      <button onclick="cycleWall(1)">›</button>
+    </div>
+
+    <div class="grid-title">Social Apps</div>
+    <div class="icon-grid">
+      <a class="app-item" href="https://www.instagram.com" target="_blank" rel="noopener">
+        <div class="app-icon ig">IG</div><span class="app-label">Instagram</span>
+      </a>
+      <a class="app-item" href="https://web.whatsapp.com" target="_blank" rel="noopener">
+        <div class="app-icon wa">WA</div><span class="app-label">WhatsApp</span>
+      </a>
+      <a class="app-item" href="https://www.youtube.com" target="_blank" rel="noopener">
+        <div class="app-icon yt">▶</div><span class="app-label">YouTube</span>
+      </a>
+      <a class="app-item" href="https://www.snapchat.com" target="_blank" rel="noopener">
+        <div class="app-icon sc">SC</div><span class="app-label">Snapchat</span>
+      </a>
+    </div>
+
+    <div class="grid-title">Tools</div>
+    <div class="icon-grid">
+      <button class="app-item" onclick="showScreen('scr-walls')">
+        <div class="app-icon">🖼️</div><span class="app-label">3D Walls</span>
+      </button>
+      <button class="app-item" onclick="showScreen('scr-cal')">
+        <div class="app-icon">📅</div><span class="app-label">Calendar</span>
+      </button>
+      <button class="app-item" onclick="showScreen('scr-compass')">
+        <div class="app-icon">🧭</div><span class="app-label">Compass</span>
+      </button>
+      <button class="app-item" onclick="showScreen('scr-calc')">
+        <div class="app-icon">🧮</div><span class="app-label">Calculator</span>
+      </button>
+    </div>
+
+    <div class="dock">
+      <button class="app-item" onclick="showScreen('scr-cal')"><div class="app-icon">📅</div></button>
+      <button class="app-item" onclick="showScreen('scr-walls')"><div class="app-icon">🌌</div></button>
+      <button class="app-item" onclick="showScreen('scr-compass')"><div class="app-icon">🧭</div></button>
+      <button class="app-item" onclick="showScreen('scr-calc')"><div class="app-icon">🧮</div></button>
+    </div>
+  </section>
+
+  <!-- 2. 3D WALLPAPER GALLERY -->
+  <section id="scr-walls" class="screen">
+    <div class="top-bar">
+      <button class="btn" onclick="showScreen('scr-home')">← Home</button>
+      <strong>3D Wallpapers</strong>
+      <span style="width:54px"></span>
+    </div>
+    <div class="cat-tabs" id="cat-tabs"></div>
+    <div class="wall-grid" id="wall-grid"></div>
+  </section>
+
+  <!-- 3. CALENDAR -->
+  <section id="scr-cal" class="screen">
+    <div class="top-bar">
+      <button class="btn" onclick="showScreen('scr-home')">← Home</button>
+      <strong id="cal-title">Month Year</strong>
+      <div style="display:flex;gap:6px;">
+        <button class="btn" onclick="shiftMonth(-1)">‹</button>
+        <button class="btn" onclick="shiftMonth(1)">›</button>
+      </div>
+    </div>
+    <div class="glass-card">
+      <div class="cal-grid" id="cal-days"></div>
+    </div>
+  </section>
+
+  <!-- 4. COMPASS -->
+  <section id="scr-compass" class="screen">
+    <div class="top-bar">
+      <button class="btn" onclick="showScreen('scr-home')">← Home</button>
+      <strong>Compass</strong>
+      <button class="btn" onclick="enableRealCompass()">Sensor</button>
+    </div>
+    <div class="compass-wrap">
+      <div class="compass-dial">
+        <span class="c-label c-n">N</span>
+        <span class="c-label c-s">S</span>
+        <span class="c-label c-e">E</span>
+        <span class="c-label c-w">W</span>
+        <div class="compass-needle" id="compass-needle"></div>
+      </div>
+      <div id="compass-deg" style="font-size:28px;font-weight:700;">0° N</div>
+      <input type="range" min="0" max="360" value="0" style="width:80%;" oninput="setHeading(this.value)">
+      <div style="font-size:12px;color:var(--muted);">Use slider or tap Sensor on phone</div>
+    </div>
+  </section>
+
+  <!-- 5. CALCULATOR (SECRET GATE) -->
+  <section id="scr-calc" class="screen">
+    <div class="top-bar">
+      <button class="btn" onclick="showScreen('scr-home')">← Home</button>
+      <strong>Calculator</strong>
+      <button class="btn" onclick="promptMenuPin()">⋮</button>
+    </div>
+    <div class="calc-display">
+      <div class="calc-sub" id="calc-sub"></div>
+      <div id="calc-val">0</div>
+    </div>
+    <div class="calc-keys">
+      <button class="c-key op" onclick="cClear()">C</button>
+      <button class="c-key op" onclick="cBack()">⌫</button>
+      <button class="c-key op" onclick="cAppend('%')">%</button>
+      <button class="c-key op" onclick="cAppend('/')">÷</button>
+      <button class="c-key" onclick="cAppend('7')">7</button>
+      <button class="c-key" onclick="cAppend('8')">8</button>
+      <button class="c-key" onclick="cAppend('9')">9</button>
+      <button class="c-key op" onclick="cAppend('*')">×</button>
+      <button class="c-key" onclick="cAppend('4')">4</button>
+      <button class="c-key" onclick="cAppend('5')">5</button>
+      <button class="c-key" onclick="cAppend('6')">6</button>
+      <button class="c-key op" onclick="cAppend('-')">−</button>
+      <button class="c-key" onclick="cAppend('1')">1</button>
+      <button class="c-key" onclick="cAppend('2')">2</button>
+      <button class="c-key" onclick="cAppend('3')">3</button>
+      <button class="c-key op" onclick="cAppend('+')">+</button>
+      <button class="c-key" onclick="cAppend('00')">00</button>
+      <button class="c-key" onclick="cAppend('0')">0</button>
+      <button class="c-key" onclick="cAppend('.')">.</button>
+      <button class="c-key eq" onclick="cEqual()">=</button>
+    </div>
+  </section>
+
+  <!-- 6. DECOY NOTES -->
+  <section id="scr-decoy" class="screen">
+    <div class="top-bar">
+      <button class="btn" onclick="showScreen('scr-calc')">← Back</button>
+      <strong>Notes</strong>
+      <span style="width:48px"></span>
+    </div>
+    <div class="glass-card" style="text-align:center;color:var(--muted);margin-top:20px;">
+      Decoy Notes: Empty
+    </div>
+  </section>
+
+  <!-- 7. SECRET VAULT DASHBOARD -->
+  <section id="scr-vault" class="screen">
+    <div class="top-bar">
+      <strong style="font-size:15px;">🔒 Private Vault</strong>
+      <div style="display:flex;gap:6px;">
+        <button class="btn" onclick="showScreen('scr-settings')">⚙️</button>
+        <button class="btn btn-danger" onclick="panicExit()">⚡</button>
+      </div>
+    </div>
+
+    <div class="glass-card" style="margin-bottom:12px;">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Admin Room (No API Needed)</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px;">
+        <button class="btn btn-primary" style="flex:1;" onclick="createAdminRoom()">Create / Open Room</button>
+      </div>
+      <div id="invite-area" style="display:none;font-size:12px;margin-top:6px;">
+        Room Code: <strong id="my-room-code">---</strong>
+        <button class="btn" style="padding:4px 8px;margin-left:6px;" onclick="copyInviteLink()">Copy Link</button>
+      </div>
+    </div>
+
+    <div class="glass-card">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Join with Room Code (Guest)</div>
+      <input class="input" id="join-name" placeholder="Your Name" style="margin-bottom:8px;">
+      <div style="display:flex;gap:8px;">
+        <input class="input" id="join-code" placeholder="Enter Room Code">
+        <button class="btn btn-ok" onclick="joinAsGuest()">Join</button>
+      </div>
+      <div id="join-status" style="font-size:12px;color:var(--muted);margin-top:6px;"></div>
+    </div>
+  </section>
+
+  <!-- 8. SETTINGS -->
+  <section id="scr-settings" class="screen">
+    <div class="top-bar">
+      <button class="btn" onclick="showScreen('scr-vault')">← Vault</button>
+      <strong>Settings</strong>
+      <button class="btn btn-danger" onclick="panicExit()">⚡</button>
+    </div>
+    <div class="glass-card" style="display:flex;flex-direction:column;gap:10px;">
+      <label style="font-size:12px;color:var(--muted);">Real Secret PIN</label>
+      <input class="input" id="set-real-pin" type="number" value="274201">
+      <label style="font-size:12px;color:var(--muted);">Decoy Fake PIN</label>
+      <input class="input" id="set-decoy-pin" type="number" value="0000">
+      <label style="font-size:12px;color:var(--muted);">Auto-Delete Timer</label>
+      <select class="input" id="set-timer">
+        <option value="0">Off</option>
+        <option value="60000">1 minute</option>
+        <option value="300000">5 minutes</option>
+        <option value="3600000">1 hour</option>
+        <option value="345600000">4 days</option>
+      </select>
+      <label style="font-size:13px;display:flex;align-items:center;gap:8px;">
+        <input type="checkbox" id="set-typing" checked> Typing indicator
+      </label>
+      <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
+    </div>
+  </section>
+
+  <!-- 9. PRIVATE CHAT ROOM -->
+  <section id="scr-chat" class="screen">
+    <div class="top-bar">
+      <button class="btn" onclick="showScreen('scr-vault')">←</button>
+      <div style="flex:1;overflow:hidden;">
+        <div id="chat-title" style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Private Room</div>
+        <div id="chat-status" style="font-size:11px;color:var(--ok);">Online</div>
+      </div>
+      <button class="btn" onclick="toggleLock()" id="btn-lock" title="Lock/Unlock">🔓</button>
+      <button class="btn" onclick="startVideoCall()" title="Video Call">📹</button>
+      <button class="btn" onclick="deleteEverywhere()" title="Delete Everywhere">🗑️</button>
+      <button class="btn btn-danger" onclick="panicExit()" title="Panic Exit">⚡</button>
+    </div>
+
+    <div id="waiting-banners"></div>
+    <div class="chat-messages" id="chat-messages"></div>
+
+    <div class="chat-input-row">
+      <label class="btn" style="padding:8px 10px;cursor:pointer;">
+        📷<input type="file" accept="image/*" hidden onchange="sendPhoto(event)">
+      </label>
+      <input class="input" id="chat-input" placeholder="Message..." oninput="onTyping()" onkeydown="if(event.key==='Enter')sendMsg()">
+      <button class="btn btn-primary" onclick="sendMsg()">Send</button>
+    </div>
+  </section>
+</div>
+
+<!-- VIDEO CALL OVERLAY -->
+<div id="video-overlay">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <strong>Private Video Call</strong>
+    <span id="call-timer">00:00</span>
+  </div>
+  <div class="vid-box">
+    <video id="remote-video" autoplay playsinline></video>
+    <video id="local-video" autoplay playsinline muted></video>
+  </div>
+  <div class="vid-controls">
+    <button class="btn" onclick="toggleMute()" id="btn-mute">Mute</button>
+    <button class="btn" onclick="toggleCam()" id="btn-cam">Cam Off</button>
+    <button class="btn btn-danger" onclick="endVideoCall()">End</button>
+  </div>
+</div>
+
+<script>
+/* ---- STATE (NO localStorage / ZERO HISTORY) ---- */
+let REAL_PIN = "274201";
+let DECOY_PIN = "0000";
+let AUTO_DELETE_MS = 0;
+let SHOW_TYPING = true;
+let roomLocked = false;
+let isAdmin = false;
+let peer = null;
+let myRoomCode = "";
+let connections = {}; // peerId -> { conn, name }
+let nicknames = {};
+let activeCall = null;
+let localStream = null;
+let callTimerInt = null;
+let callSecs = 0;
+
+/* ---- WALLPAPERS (ALL-IN-ONE 3D) ---- */
+const WALLS = [
+  {n:"Cosmic Nebula 3D", c:"Space", bg:"radial-gradient(circle at 20% 20%,#4c1d95 0%,transparent 45%),radial-gradient(circle at 80% 30%,#0284c7 0%,transparent 45%),radial-gradient(circle at 50% 85%,#db2777 0%,transparent 45%),#060812"},
+  {n:"Solar Core", c:"Space", bg:"radial-gradient(circle at 70% 25%,#f97316 0%,transparent 40%),radial-gradient(circle at 25% 80%,#7c2d12 0%,transparent 50%),#090404"},
+  {n:"Deep Galaxy", c:"Space", bg:"radial-gradient(circle at 30% 40%,#312e81 0%,transparent 50%),radial-gradient(circle at 85% 75%,#1d4ed8 0%,transparent 45%),#020617"},
+  {n:"Cyber Neon Grid", c:"Cyberpunk", bg:"linear-gradient(135deg,#09090b 0%,#3b0764 50%,#0e7490 100%)"},
+  {n:"Tokyo Pulse", c:"Cyberpunk", bg:"radial-gradient(circle at 20% 80%,#ec4899 0%,transparent 45%),radial-gradient(circle at 80% 20%,#22d3ee 0%,transparent 45%),#0b0416"},
+  {n:"Electric Violet", c:"Cyberpunk", bg:"conic-gradient(from 180deg at 50% 50%,#0f172a,#6d28d9,#06b6d4,#0f172a)"},
+  {n:"Northern Aurora", c:"Nature", bg:"linear-gradient(160deg,#022c22 0%,#059669 38%,#0284c7 70%,#0f172a 100%)"},
+  {n:"Midnight Forest", c:"Nature", bg:"radial-gradient(circle at 50% 10%,#10b981 0%,transparent 50%),#04120e"},
+  {n:"Ocean Abyss", c:"Nature", bg:"linear-gradient(180deg,#082f49 0%,#0369a1 45%,#020617 100%)"},
+  {n:"Liquid Chrome", c:"Abstract", bg:"radial-gradient(circle at 30% 20%,#e2e8f0 0%,transparent 35%),radial-gradient(circle at 75% 70%,#64748b 0%,transparent 45%),#0f172a"},
+  {n:"Prism Glass", c:"Abstract", bg:"linear-gradient(125deg,#1e1b4b,#be185d,#0284c7,#0f172a)"},
+  {n:"Molten Gold", c:"Abstract", bg:"radial-gradient(circle at 50% 50%,#b45309 0%,#451a03 55%,#09090b 100%)"},
+  {n:"Obsidian Stealth", c:"Dark", bg:"radial-gradient(circle at 50% 0%,#1f2937 0%,#030712 70%)"},
+  {n:"Carbon Matte", c:"Dark", bg:"linear-gradient(145deg,#111827 0%,#020617 100%)"}
+];
+let curWall = 0;
+let activeCat = "All";
+
+function applyWall(i){
+  curWall = (i + WALLS.length) % WALLS.length;
+  document.getElementById("bg-layer").style.background = WALLS[curWall].bg;
+  document.getElementById("wall-name").textContent = WALLS[curWall].n;
+  renderWallGallery();
+}
+function cycleWall(step){ applyWall(curWall + step); }
+function renderWallGallery(){
+  const cats = ["All", "Space", "Cyberpunk", "Nature", "Abstract", "Dark"];
+  document.getElementById("cat-tabs").innerHTML = cats.map(c =>
+    `<button class="cat-tab ${activeCat===c?'active':''}" onclick="activeCat='${c}';renderWallGallery()">${c}</button>`
+  ).join("");
+  document.getElementById("wall-grid").innerHTML = WALLS.map((w,i)=>({w,i}))
+    .filter(x => activeCat==="All" || x.w.c===activeCat)
+    .map(({w,i}) => `<div class="wall-card ${i===curWall?'selected':''}" style="background:${w.bg}" onclick="applyWall(${i})"><span>${w.n}</span></div>`)
+    .join("");
+}
+
+/* ---- PARALLAX & CLOCK ---- */
+document.addEventListener("mousemove", e=>{
+  const x = (e.clientX/window.innerWidth - 0.5)*14;
+  const y = (e.clientY/window.innerHeight - 0.5)*14;
+  document.getElementById("bg-layer").style.transform = `scale(1.06) translate(${-x}px, ${-y}px)`;
+});
+function tickClock(){
+  const d = new Date();
+  const t = d.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", hour12:false});
+  document.getElementById("home-clock").textContent = t;
+  document.getElementById("sb-time").textContent = t;
+  document.getElementById("home-date").textContent = d.toLocaleDateString([], {weekday:"long", day:"numeric", month:"short"});
+}
+tickClock(); setInterval(tickClock, 10000);
+
+/* ---- NAVIGATION & AUTO-LOCK ---- */
+function showScreen(id){
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+function panicExit(){ showScreen("scr-calc"); cClear(); }
+document.addEventListener("visibilitychange", ()=>{ if(document.hidden) showScreen("scr-home"); });
+window.addEventListener("blur", ()=>{
+  const act = document.querySelector(".screen.active")?.id;
+  if(act==="scr-vault"||act==="scr-chat"||act==="scr-settings") showScreen("scr-home");
+});
+
+/* ---- CALENDAR ---- */
+let calDate = new Date();
+function renderCal(){
+  const y = calDate.getFullYear(), m = calDate.getMonth();
+  document.getElementById("cal-title").textContent = calDate.toLocaleDateString([], {month:"long", year:"numeric"});
+  const first = new Date(y, m, 1).getDay();
+  const days = new Date(y, m+1, 0).getDate();
+  const today = new Date();
+  let html = ["S","M","T","W","T","F","S"].map(d=>`<div class="cal-day-name">${d}</div>`).join("");
+  for(let i=0;i<first;i++) html += `<div></div>`;
+  for(let d=1;d<=days;d++){
+    const isT = d===today.getDate() && m===today.getMonth() && y===today.getFullYear();
+    html += `<div class="cal-cell ${isT?'today':''}">${d}</div>`;
+  }
+  document.getElementById("cal-days").innerHTML = html;
+}
+function shiftMonth(step){ calDate.setMonth(calDate.getMonth()+step); renderCal(); }
+
+/* ---- COMPASS ---- */
+function setHeading(deg){
+  deg = Math.round((deg%360+360)%360);
+  document.getElementById("compass-needle").style.transform = `rotate(${-deg}deg)`;
+  const dirs = ["N","NE","E","SE","S","SW","W","NW"];
+  document.getElementById("compass-deg").textContent = `${deg}° ${dirs[Math.round(deg/45)%8]}`;
+}
+function enableRealCompass(){
+  if(typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function"){
+    DeviceOrientationEvent.requestPermission().then(r=>{
+      if(r==="granted") window.addEventListener("deviceorientation", e=>{ if(e.alpha!=null) setHeading(360-e.alpha); });
+    });
+  } else {
+    window.addEventListener("deviceorientation", e=>{ if(e.alpha!=null) setHeading(360-e.alpha); });
+  }
+}
+
+/* ---- CALCULATOR & SECRET LOCK ---- */
+let expr = "";
+function updateCalc(){ document.getElementById("calc-val").textContent = expr || "0"; }
+function cAppend(v){ expr += v; updateCalc(); }
+function cClear(){ expr = ""; document.getElementById("calc-sub").textContent = ""; updateCalc(); }
+function cBack(){ expr = expr.slice(0,-1); updateCalc(); }
+function checkPin(code){
+  if(code === REAL_PIN){ cClear(); showScreen("scr-vault"); return true; }
+  if(code === DECOY_PIN){ cClear(); showScreen("scr-decoy"); return true; }
+  return false;
+}
+function cEqual(){
+  if(checkPin(expr)) return;
+  try{
+    document.getElementById("calc-sub").textContent = expr + " =";
+    expr = String(Function('"use strict";return (' + expr + ')')());
+    updateCalc();
+  }catch{ expr = ""; document.getElementById("calc-val").textContent = "Error"; }
+}
+function promptMenuPin(){
+  const p = prompt("Enter code:");
+  if(p !== null) checkPin(p.trim());
+}
+
+/* ---- SETTINGS ---- */
+function saveSettings(){
+  const r = document.getElementById("set-real-pin").value.trim();
+  const d = document.getElementById("set-decoy-pin").value.trim();
+  if(r) REAL_PIN = r;
+  if(d) DECOY_PIN = d;
+  AUTO_DELETE_MS = parseInt(document.getElementById("set-timer").value, 10) || 0;
+  SHOW_TYPING = document.getElementById("set-typing").checked;
+  alert("Settings saved for this session.");
+  showScreen("scr-vault");
+}
+
+/* ---- PEERJS ZERO-API PRIVATE CHAT ---- */
+function initPeer(customId, cb){
+  if(peer){ peer.destroy(); }
+  peer = customId ? new Peer(customId) : new Peer();
+  peer.on("open", id => cb && cb(id));
+  peer.on("error", err => { document.getElementById("join-status").textContent = "Error: " + err.type; });
+}
+
+function createAdminRoom(){
+  isAdmin = true;
+  const code = "V" + Math.floor(100000 + Math.random()*900000);
+  myRoomCode = code;
+  document.getElementById("my-room-code").textContent = code;
+  document.getElementById("invite-area").style.display = "block";
+  initPeer(code, ()=>{
+    document.getElementById("chat-title").textContent = "Room: " + code;
+    showScreen("scr-chat");
+    addSysMsg("Room ready! Share code: " + code);
+    peer.on("connection", conn => handleIncomingConn(conn));
+    peer.on("call", call => handleIncomingCall(call));
+  });
+}
+
+function copyInviteLink(){
+  const url = `${location.origin}${location.pathname}?room=${myRoomCode}`;
+  navigator.clipboard?.writeText(url).then(()=>alert("Invite link copied!\n" + url)).catch(()=>prompt("Copy link:", url));
+}
+
+function handleIncomingConn(conn){
+  conn.on("data", data => {
+    if(data.type === "join_req"){
+      if(roomLocked){ conn.send({type:"rejected", reason:"Room is locked"}); conn.close(); return; }
+      showApproveBanner(conn, data.name || "Guest");
+    } else if(data.type === "chat"){
+      renderMsg(data.text, data.from, false, data.img);
+      broadcastExcept(data, conn.peer);
+    } else if(data.type === "typing" && SHOW_TYPING){
+      document.getElementById("chat-status").textContent = "Typing...";
+      clearTimeout(window._typT);
+      window._typT = setTimeout(()=>{ document.getElementById("chat-status").textContent = "Online"; }, 1800);
+    }
+  });
+  conn.on("close", ()=>{ delete connections[conn.peer]; });
+}
+
+function showApproveBanner(conn, name){
+  const box = document.getElementById("waiting-banners");
+  const div = document.createElement("div");
+  div.className = "banner-approve";
+  div.innerHTML = `<div style="font-size:13px;"><strong>${name}</strong> wants to join</div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-ok" style="flex:1;" id="ok-${conn.peer}">Approve</button>
+      <button class="btn btn-danger" style="flex:1;" id="no-${conn.peer}">Reject</button>
+    </div>`;
+  box.appendChild(div);
+  div.querySelector(`#ok-${conn.peer}`).onclick = ()=>{
+    connections[conn.peer] = { conn, name };
+    nicknames[conn.peer] = name;
+    conn.send({type:"approved", room:myRoomCode});
+    div.remove();
+    addSysMsg(name + " joined the room");
+  };
+  div.querySelector(`#no-${conn.peer}`).onclick = ()=>{
+    conn.send({type:"rejected", reason:"Declined by admin"});
+    conn.close();
+    div.remove();
+  };
+}
+
+function joinAsGuest(){
+  isAdmin = false;
+  const name = document.getElementById("join-name").value.trim() || "Guest";
+  const code = document.getElementById("join-code").value.trim().toUpperCase();
+  if(!code) return;
+  document.getElementById("join-status").textContent = "Connecting to admin...";
+  initPeer(null, ()=>{
+    const conn = peer.connect(code);
+    conn.on("open", ()=>{
+      conn.send({type:"join_req", name});
+      document.getElementById("join-status").textContent = "Waiting for Admin approval...";
+    });
+    conn.on("data", data => {
+      if(data.type === "approved"){
+        connections[code] = { conn, name:"Admin" };
+        document.getElementById("chat-title").textContent = "Room: " + code;
+        showScreen("scr-chat");
+        addSysMsg("Approved! You are connected.");
+      } else if(data.type === "rejected"){
+        document.getElementById("join-status").textContent = data.reason || "Rejected";
+      } else if(data.type === "chat"){
+        renderMsg(data.text, data.from, false, data.img);
+      } else if(data.type === "wipe"){
+        document.getElementById("chat-messages").innerHTML = "";
+        addSysMsg("Chat wiped everywhere.");
+      } else if(data.type === "typing" && SHOW_TYPING){
+        document.getElementById("chat-status").textContent = "Typing...";
+        clearTimeout(window._typT);
+        window._typT = setTimeout(()=>{ document.getElementById("chat-status").textContent = "Online"; }, 1800);
+      }
+    });
+    peer.on("call", call => handleIncomingCall(call));
+  });
+}
+
+function broadcast(payload){ Object.values(connections).forEach(c => c.conn.send(payload)); }
+function broadcastExcept(payload, skipId){ Object.entries(connections).forEach(([id,c])=>{ if(id!==skipId) c.conn.send(payload); }); }
+
+function sendMsg(){
+  const inp = document.getElementById("chat-input");
+  const txt = inp.value.trim();
+  if(!txt) return;
+  inp.value = "";
+  const payload = { type:"chat", text:txt, from: isAdmin ? "Admin" : (document.getElementById("join-name").value || "Guest") };
+  renderMsg(txt, "Me", true);
+  broadcast(payload);
+}
+
+function sendPhoto(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const imgData = ev.target.result;
+    renderMsg("", "Me", true, imgData);
+    broadcast({ type:"chat", text:"", from: isAdmin?"Admin":"Guest", img:imgData });
+  };
+  reader.readAsDataURL(file);
+  e.target.value = "";
+}
+
+function onTyping(){ if(SHOW_TYPING) broadcast({type:"typing"}); }
+
+function renderMsg(text, from, isMe, imgData){
+  const box = document.getElementById("chat-messages");
+  const el = document.createElement("div");
+  el.className = "msg " + (isMe ? "me" : "them");
+  const time = new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+  el.innerHTML = (text ? `<div>${text.replace(/</g,"&lt;")}</div>` : "") +
+                 (imgData ? `<img src="${imgData}" oncontextmenu="return false">` : "") +
+                 `<div class="msg-meta">${isMe?'You':from} • ${time}</div>`;
+  box.appendChild(el);
+  box.scrollTop = box.scrollHeight;
+  if(AUTO_DELETE_MS > 0){ setTimeout(()=> el.remove(), AUTO_DELETE_MS); }
+}
+
+function addSysMsg(t){
+  const box = document.getElementById("chat-messages");
+  const el = document.createElement("div");
+  el.className = "msg sys"; el.textContent = t;
+  box.appendChild(el);
+}
+
+function toggleLock(){
+  if(!isAdmin) return alert("Admin only");
+  roomLocked = !roomLocked;
+  document.getElementById("btn-lock").textContent = roomLocked ? "🔒" : "🔓";
+  addSysMsg(roomLocked ? "Room locked" : "Room unlocked");
+}
+
+function deleteEverywhere(){
+  document.getElementById("chat-messages").innerHTML = "";
+  broadcast({type:"wipe"});
+  addSysMsg("All messages deleted everywhere.");
+}
+
+/* ---- VIDEO CALL ---- */
+async function startVideoCall(){
+  const targetId = Object.keys(connections)[0];
+  if(!targetId) return alert("No peer connected yet.");
+  try{
+    localStream = await navigator.mediaDevices.getUserMedia({video:true, audio:true});
+    document.getElementById("local-video").srcObject = localStream;
+    document.getElementById("video-overlay").classList.add("active");
+    activeCall = peer.call(targetId, localStream);
+    activeCall.on("stream", rs => { document.getElementById("remote-video").srcObject = rs; });
+    startCallTimer();
+  }catch(e){ alert("Camera/Mic permission needed."); }
+}
+async function handleIncomingCall(call){
+  try{
+    localStream = await navigator.mediaDevices.getUserMedia({video:true, audio:true});
+    document.getElementById("local-video").srcObject = localStream;
+    document.getElementById("video-overlay").classList.add("active");
+    call.answer(localStream);
+    activeCall = call;
+    call.on("stream", rs => { document.getElementById("remote-video").srcObject = rs; });
+    startCallTimer();
+  }catch(e){}
+}
+function startCallTimer(){
+  callSecs = 0; clearInterval(callTimerInt);
+  callTimerInt = setInterval(()=>{
+    callSecs++;
+    const m = String(Math.floor(callSecs/60)).padStart(2,"0");
+    const s = String(callSecs%60).padStart(2,"0");
+    document.getElementById("call-timer").textContent = `${m}:${s}`;
+  },1000);
+}
+function toggleMute(){
+  if(!localStream) return;
+  const t = localStream.getAudioTracks()[0];
+  t.enabled = !t.enabled;
+  document.getElementById("btn-mute").textContent = t.enabled ? "Mute" : "Unmute";
+}
+function toggleCam(){
+  if(!localStream) return;
+  const t = localStream.getVideoTracks()[0];
+  t.enabled = !t.enabled;
+  document.getElementById("btn-cam").textContent = t.enabled ? "Cam Off" : "Cam On";
+}
+function endVideoCall(){
+  if(activeCall) activeCall.close();
+  if(localStream) localStream.getTracks().forEach(t=>t.stop());
+  clearInterval(callTimerInt);
+  document.getElementById("video-overlay").classList.remove("active");
+}
+
+/* ---- AUTO-FILL INVITE CODE FROM URL ---- */
+const urlRoom = new URLSearchParams(location.search).get("room");
+if(urlRoom){ document.getElementById("join-code").value = urlRoom; }
+
+/* ---- INIT ---- */
+applyWall(0);
+renderCal();
+</script>
+</body>
+</html>
+
