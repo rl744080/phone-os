@@ -1,478 +1,622 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="hi">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Phone OS — Secret Vault</title>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <title>Calendar</title>
   <style>
     :root {
-      --bg1: #16102b;
-      --bg2: #08293a;
-      --glass: rgba(255,255,255,0.12);
-      --border: rgba(255,255,255,0.18);
-      --text: #ffffff;
-      --muted: rgba(255,255,255,0.72);
-      --accent: #00d4aa;
-      --danger: #ff4d6d;
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #1b2434;
+      --text: #f3f6fb;
+      --muted: #9aa7bd;
+      --accent: #22c55e;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --border: rgba(255,255,255,0.1);
+      --wall: url("https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=80");
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #06070c;
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      overflow: hidden;
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg); color: var(--text); overflow: hidden;
     }
-    .phone {
-      width: 100%;
-      max-width: 430px;
-      height: 100vh;
-      max-height: 920px;
-      position: relative;
-      overflow: hidden;
-      background: radial-gradient(circle at 25% 15%, var(--bg2), var(--bg1) 55%, #190916 100%);
-      transition: background 0.45s ease, filter 0.35s ease;
+    #homeScreen {
+      position: fixed; inset: 0;
+      background-image: linear-gradient(rgba(7,11,18,0.45), rgba(7,11,18,0.72)), var(--wall);
+      background-size: cover; background-position: center;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 24px 18px 28px; z-index: 10;
     }
-    .screen {
-      display: none;
-      position: absolute;
-      inset: 0;
-      flex-direction: column;
-      padding: 14px 16px 20px;
+    .status-bar { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #fff; }
+    .clock-box { text-align: center; margin-top: 8px; }
+    .clock-time { font-size: 54px; font-weight: 700; letter-spacing: -1px; line-height: 1; }
+    .clock-date { font-size: 14px; opacity: 0.9; margin-top: 6px; }
+    .wall-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    .pill-btn {
+      border: 1px solid rgba(255,255,255,0.22); background: rgba(15,23,42,0.65);
+      backdrop-filter: blur(10px); color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 12px; cursor: pointer;
     }
-    .screen.active { display: flex; }
-
-    /* Status bar */
-    .statusbar {
-      display: flex;
-      justify-content: space-between;
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 24px;
+    .app-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 12px; max-width: 520px; width: 100%; margin: 0 auto; }
+    .app-item { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+    .app-icon { width: 58px; height: 58px; border-radius: 16px; display: grid; place-items: center; font-size: 26px; font-weight: 700; }
+    .app-label { font-size: 12px; }
+    .overlay { position: fixed; inset: 0; background: var(--bg); z-index: 20; display: none; flex-direction: column; }
+    .overlay.active { display: flex; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; background: var(--panel); border-bottom: 1px solid var(--border); }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .title-wrap h3 { margin: 0; font-size: 15px; }
+    .title-wrap small { color: var(--muted); font-size: 11px; display: block; }
+    .btn { border: 1px solid var(--border); background: var(--panel-2); color: var(--text); padding: 7px 11px; border-radius: 10px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+    .btn.primary { background: var(--accent); color: #06220f; border: none; font-weight: 700; }
+    .btn.warn { background: var(--warn); color: #1b1202; border: none; font-weight: 700; }
+    .btn.danger { background: var(--danger); color: #fff; border: none; font-weight: 700; }
+    .calc-wrap { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: 16px; max-width: 440px; width: 100%; margin: 0 auto; gap: 12px; }
+    .calc-display { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 18px; text-align: right; font-size: 36px; font-weight: 700; }
+    .calc-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .calc-key { height: 60px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 20px; font-weight: 600; cursor: pointer; }
+    .calc-key.op { background: #263349; color: #93c5fd; }
+    .calc-key.eq { background: var(--accent); color: #05200e; }
+    .vault-body { flex: 1; display: grid; grid-template-columns: 290px 1fr; min-height: 0; }
+    @media (max-width: 760px) {
+      .vault-body { grid-template-columns: 1fr; }
+      .sidebar.hidden-mobile, .chat-pane.hidden-mobile { display: none; }
     }
-
-    /* Home OS */
-    .clock-wrap { text-align: center; margin-top: 8px; margin-bottom: 26px; }
-    .clock { font-size: 56px; font-weight: 700; letter-spacing: -1px; line-height: 1.05; }
-    .date { font-size: 16px; color: var(--muted); margin-top: 6px; }
-    .wall-pill {
-      display: inline-flex; align-items: center; gap: 14px;
-      margin-top: 16px; padding: 8px 16px; border-radius: 999px;
-      background: rgba(15, 18, 28, 0.65); border: 1px solid var(--border);
-      font-size: 13px; font-weight: 600;
-    }
-    .wall-pill button {
-      background: none; border: none; color: #fff; font-size: 16px; cursor: pointer; padding: 0 4px;
-    }
-
-    .sec-title {
-      font-size: 11px; letter-spacing: 1.4px; color: var(--muted);
-      text-transform: uppercase; margin: 14px 4px 10px; font-weight: 700;
-    }
-    .app-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 10px; }
-    .app { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
-    .icon {
-      width: 56px; height: 56px; border-radius: 15px;
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 18px; color: #fff;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.35);
-      background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.16);
-    }
-    .ig { background: linear-gradient(135deg, #f58529, #dd2a7b, #8134af); }
-    .wa { background: linear-gradient(135deg, #25d366, #128c7e); }
-    .yt { background: linear-gradient(135deg, #ff2a2a, #b80000); }
-    .sc { background: #fffc00; color: #111; }
-    .app span { font-size: 12px; color: #f5f7fa; }
-
-    .dock {
-      margin-top: auto;
-      background: rgba(20, 22, 34, 0.65);
-      backdrop-filter: blur(16px);
-      border: 1px solid var(--border);
-      border-radius: 26px;
-      padding: 10px 14px;
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
-    }
-    .dock .icon { width: 48px; height: 48px; border-radius: 13px; margin: 0 auto; font-size: 15px; }
-
-    /* Shared panels */
-    .top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-    .btn {
-      background: var(--glass); border: 1px solid var(--border); color: #fff;
-      padding: 9px 14px; border-radius: 12px; font-size: 13px; font-weight: 600; cursor: pointer;
-    }
-    .btn-accent { background: var(--accent); color: #052019; border: none; }
-    .btn-danger { background: var(--danger); color: #fff; border: none; }
-    .panel {
-      background: rgba(12, 15, 24, 0.86); border: 1px solid var(--border);
-      border-radius: 18px; padding: 14px; margin-bottom: 12px;
-    }
-    .input {
-      width: 100%; background: rgba(255,255,255,0.08); border: 1px solid var(--border);
-      color: #fff; padding: 11px 13px; border-radius: 12px; font-size: 14px; margin-bottom: 10px;
-    }
-
-    /* Calculator */
-    #scr-calc { background: #000; justify-content: flex-end; }
-    .calc-disp {
-      text-align: right; font-size: 52px; font-weight: 300;
-      padding: 18px 8px; min-height: 90px; word-break: break-all;
-    }
-    .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px; }
-    .ckey {
-      height: 66px; border-radius: 50%; border: none; font-size: 23px;
-      background: #2b2b2b; color: #fff; cursor: pointer;
-    }
-    .ckey.op { background: #ff9f0a; }
-    .ckey.fn { background: #a5a5a5; color: #000; }
-    .ckey.zero { grid-column: span 2; border-radius: 33px; text-align: left; padding-left: 26px; }
-
-    /* Chat */
-    .msgs {
-      flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
-      background: rgba(7, 15, 20, 0.82); border: 1px solid var(--border);
-      border-radius: 16px; padding: 12px; margin-bottom: 10px;
-    }
-    .msg { max-width: 82%; padding: 8px 11px; border-radius: 12px; font-size: 14px; }
-    .msg.me { align-self: flex-end; background: #005c4b; }
-    .msg.them { align-self: flex-start; background: #202c33; }
-    .msg.sys { align-self: center; background: rgba(255,255,255,0.1); font-size: 11px; color: var(--muted); }
-    .meta { font-size: 10px; opacity: 0.78; text-align: right; margin-top: 3px; }
-    .seen { color: #53bdeb; font-weight: 700; }
-    .queued { color: #ffd166; font-weight: 700; }
-    .chat-row { display: flex; gap: 8px; }
+    .sidebar { border-right: 1px solid var(--border); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+    .room-create { padding: 10px; display: flex; gap: 6px; border-bottom: 1px solid var(--border); }
+    .input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+    .room-list { overflow-y: auto; flex: 1; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .room-card { padding: 10px; border-radius: 12px; background: var(--panel-2); border: 1px solid transparent; cursor: pointer; }
+    .room-card.active { border-color: var(--accent); }
+    .unread-badge { display: inline-block; background: var(--accent); color: #06220f; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px; margin-left: 6px; }
+    .chat-pane { display: flex; flex-direction: column; min-height: 0; background: #0d131d; }
+    .admin-bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--border); align-items: center; }
+    .messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 78%; padding: 9px 12px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--border); align-self: flex-start; }
+    .msg.me { background: #143827; border-color: rgba(34,197,94,0.35); align-self: flex-end; }
+    .msg-sender { font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+    .reply-quote { font-size: 11px; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 7px; margin-bottom: 6px; }
+    .msg-media-img, .msg-media-vid { max-width: 240px; border-radius: 10px; display: block; margin-top: 6px; }
+    .msg-meta { display: flex; justify-content: flex-end; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .msg-actions { display: flex; gap: 8px; margin-top: 6px; font-size: 11px; }
+    .msg-actions button { background: none; border: none; color: #93c5fd; cursor: pointer; padding: 0; }
+    .reply-banner { display: none; justify-content: space-between; align-items: center; padding: 6px 12px; background: var(--panel-2); border-top: 1px solid var(--border); font-size: 12px; }
+    .reply-banner.active { display: flex; }
+    .composer { display: flex; gap: 6px; padding: 10px; background: var(--panel); border-top: 1px solid var(--border); align-items: center; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; padding: 16px; max-width: 520px; margin: 0 auto; width: 100%; }
+    .cal-cell { padding: 12px; text-align: center; border-radius: 10px; background: var(--panel); border: 1px solid var(--border); font-size: 14px; }
+    .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; padding: 14px; }
+    .gallery-grid img { width: 100%; height: 120px; object-fit: cover; border-radius: 10px; cursor: pointer; }
   </style>
 </head>
 <body>
-  <div class="phone" id="phone">
-    <!-- HOME SCREEN -->
-    <div id="scr-home" class="screen active">
-      <div class="statusbar">
-        <span id="sb-time">05:37</span>
-        <span>5G • 100%</span>
-      </div>
-      <div class="clock-wrap">
-        <div class="clock" id="big-time">05:37</div>
-        <div class="date" id="big-date">Monday, Dec 21</div>
-        <div class="wall-pill">
-          <button onclick="prevWall()">‹</button>
-          <span id="wall-name">Cosmic Nebula 3D</span>
-          <button onclick="nextWall()">›</button>
-        </div>
-      </div>
-
-      <div class="sec-title">Social Apps</div>
-      <div class="app-grid">
-        <div class="app" onclick="window.open('https://instagram.com','_blank')"><div class="icon ig">IG</div><span>Instagram</span></div>
-        <div class="app" onclick="window.open('https://web.whatsapp.com','_blank')"><div class="icon wa">WA</div><span>WhatsApp</span></div>
-        <div class="app" onclick="window.open('https://youtube.com','_blank')"><div class="icon yt">▶</div><span>YouTube</span></div>
-        <div class="app" onclick="window.open('https://snapchat.com','_blank')"><div class="icon sc">SC</div><span>Snapchat</span></div>
-      </div>
-
-      <div class="sec-title">Tools</div>
-      <div class="app-grid">
-        <div class="app" onclick="nextWall()"><div class="icon">🖼️</div><span>3D Walls</span></div>
-        <div class="app" onclick="showScreen('scr-cal')"><div class="icon">📅</div><span>Calendar</span></div>
-        <div class="app" onclick="showScreen('scr-compass')"><div class="icon">🧭</div><span>Compass</span></div>
-        <div class="app" onclick="showScreen('scr-calc')"><div class="icon">🧮</div><span>Calculator</span></div>
-      </div>
-
-      <div class="dock">
-        <div class="app" onclick="showScreen('scr-cal')"><div class="icon">📅</div></div>
-        <div class="app" onclick="nextWall()"><div class="icon">🌌</div></div>
-        <div class="app" onclick="showScreen('scr-compass')"><div class="icon">🧭</div></div>
-        <div class="app" onclick="showScreen('scr-calc')"><div class="icon">🧮</div></div>
+  <div id="homeScreen">
+    <div>
+      <div class="status-bar"><span id="netStatus">Online</span><span id="roleBadge">Normal OS</span></div>
+      <div class="clock-box"><div class="clock-time" id="clockTime">12:00</div><div class="clock-date" id="clockDate">Monday</div></div>
+      <div class="wall-actions">
+        <button class="pill-btn" id="oneClickWallBtn">1-Click HD Wall</button>
+        <button class="pill-btn" id="openGalleryWallBtn">Wallpaper Gallery</button>
       </div>
     </div>
-
-    <!-- CALCULATOR (PIN: 274201= Vault, 0000= Decoy) -->
-    <div id="scr-calc" class="screen">
-      <div class="top-bar">
-        <button class="btn" onclick="showScreen('scr-home')">← Home</button>
-        <span style="font-size:12px;color:var(--muted)" id="calc-queue-pill">Offline Queue: 0/100</span>
-      </div>
-      <div class="calc-disp" id="calc-disp">0</div>
-      <div class="calc-grid">
-        <button class="ckey fn" onclick="cClear()">AC</button>
-        <button class="ckey fn" onclick="cBack()">⌫</button>
-        <button class="ckey fn" onclick="cPress('%')">%</button>
-        <button class="ckey op" onclick="cPress('/')">÷</button>
-        <button class="ckey" onclick="cPress('7')">7</button>
-        <button class="ckey" onclick="cPress('8')">8</button>
-        <button class="ckey" onclick="cPress('9')">9</button>
-        <button class="ckey op" onclick="cPress('*')">×</button>
-        <button class="ckey" onclick="cPress('4')">4</button>
-        <button class="ckey" onclick="cPress('5')">5</button>
-        <button class="ckey" onclick="cPress('6')">6</button>
-        <button class="ckey op" onclick="cPress('-')">−</button>
-        <button class="ckey" onclick="cPress('1')">1</button>
-        <button class="ckey" onclick="cPress('2')">2</button>
-        <button class="ckey" onclick="cPress('3')">3</button>
-        <button class="ckey op" onclick="cPress('+')">+</button>
-        <button class="ckey zero" onclick="cPress('0')">0</button>
-        <button class="ckey" onclick="cPress('.')">.</button>
-        <button class="ckey op" onclick="cEval()">=</button>
-      </div>
-    </div>
-
-    <!-- DECOY NOTES -->
-    <div id="scr-decoy" class="screen">
-      <div class="top-bar">
-        <h3>Notes</h3>
-        <button class="btn" onclick="showScreen('scr-home')">Done</button>
-      </div>
-      <div class="panel"><b>Shop Notes</b><br><span style="color:var(--muted);font-size:13px">Check stock & print pending orders.</span></div>
-    </div>
-
-    <!-- VAULT LOBBY -->
-    <div id="scr-vault" class="screen">
-      <div class="top-bar">
-        <h3>Secret Vault</h3>
-        <button class="btn" onclick="showScreen('scr-home')">Lock</button>
-      </div>
-      <div class="panel">
-        <input class="input" id="my-name" placeholder="Your name (e.g. Roshan)" />
-        <button class="btn btn-accent" style="width:100%" onclick="createRoom()">Create Room</button>
-        <div id="room-code-out" style="margin-top:10px;font-weight:700;color:var(--accent);text-align:center;"></div>
-      </div>
-      <div class="panel">
-        <input class="input" id="join-code" placeholder="Enter Room Code (e.g. V123456)" />
-        <button class="btn btn-accent" style="width:100%" onclick="joinRoom()">Open Chat (Offline Queue Enabled)</button>
-        <div style="margin-top:10px;font-size:12px;color:var(--muted)">
-          Offline today: <b id="v-quota">0</b>/100 • Online: <b>Unlimited</b>
-        </div>
-      </div>
-    </div>
-
-    <!-- CHAT (OFFLINE 100/DAY QUEUE + ONLINE UNLIMITED + LAST SEEN) -->
-    <div id="scr-chat" class="screen">
-      <div class="top-bar">
-        <div>
-          <div id="chat-room-title" style="font-weight:700;">Private Chat</div>
-          <div id="chat-presence" style="font-size:12px;color:var(--muted);">Offline • Last seen unknown</div>
-        </div>
-        <button class="btn" onclick="showScreen('scr-vault')">Back</button>
-      </div>
-      <div class="msgs" id="msgs"></div>
-      <div class="chat-row">
-        <input class="input" id="msg-inp" style="margin:0;flex:1" placeholder="Type message (works offline too)..." />
-        <button class="btn btn-accent" onclick="sendMsg()">Send</button>
-      </div>
-    </div>
-
-    <!-- CALENDAR & COMPASS -->
-    <div id="scr-cal" class="screen">
-      <div class="top-bar"><h3>Calendar</h3><button class="btn" onclick="showScreen('scr-home')">Home</button></div>
-      <div class="panel" id="cal-text"></div>
-    </div>
-    <div id="scr-compass" class="screen">
-      <div class="top-bar"><h3>Compass</h3><button class="btn" onclick="showScreen('scr-home')">Home</button></div>
-      <div class="panel" style="text-align:center;padding:40px 14px;">🧭 North • 0°</div>
+    <div class="app-grid">
+      <div class="app-item" data-launch="youtube"><div class="app-icon" style="background:#ff0000;color:#fff;">▶</div><div class="app-label">YouTube</div></div>
+      <div class="app-item" data-launch="instagram"><div class="app-icon" style="background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af);color:#fff;">◎</div><div class="app-label">Instagram</div></div>
+      <div class="app-item" data-launch="whatsapp"><div class="app-icon" style="background:#25d366;color:#06220f;">💬</div><div class="app-label">WhatsApp</div></div>
+      <div class="app-item" data-open="calendarApp"><div class="app-icon" style="background:#2563eb;color:#fff;">📅</div><div class="app-label">Calendar</div></div>
+      <div class="app-item" data-open="calcApp"><div class="app-icon" style="background:#334155;color:#fff;">🧮</div><div class="app-label">Calculator</div></div>
+      <div class="app-item" data-open="galleryApp"><div class="app-icon" style="background:#9333ea;color:#fff;">🖼️</div><div class="app-label">Gallery</div></div>
     </div>
   </div>
 
+  <div class="overlay" id="calendarApp">
+    <div class="topbar"><div class="topbar-left"><button class="btn" data-home>Home</button><div class="title-wrap"><h3>Calendar</h3><small>Normal Schedule</small></div></div></div>
+    <div class="calendar-grid" id="calendarGrid"></div>
+  </div>
+
+  <div class="overlay" id="calcApp">
+    <div class="topbar"><div class="topbar-left"><button class="btn" data-home>Home</button><div class="title-wrap"><h3>Calculator</h3><small>Standard</small></div></div></div>
+    <div class="calc-wrap">
+      <div class="calc-display" id="calcDisplay">0</div>
+      <div class="calc-keys" id="calcKeys"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="galleryApp">
+    <div class="topbar">
+      <div class="topbar-left"><button class="btn" data-home>Home</button><div class="title-wrap"><h3>HD Wallpapers</h3><small>Tap any image to apply</small></div></div>
+      <button class="btn primary" id="moreWallsBtn">Load More HD</button>
+    </div>
+    <div class="gallery-grid" id="galleryGrid"></div>
+  </div>
+
+  <div class="overlay" id="vaultApp">
+    <div class="topbar">
+      <div class="topbar-left">
+        <button class="btn" id="toggleRoomsBtn">Rooms</button>
+        <div class="title-wrap"><h3 id="activeRoomTitle">Vault</h3><small id="presenceText">Local mode</small></div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn warn" id="homeBothTopBtn">Home Both</button>
+        <button class="btn danger" id="instantExitBtn">EXIT</button>
+      </div>
+    </div>
+    <div class="vault-body">
+      <aside class="sidebar" id="roomsSidebar">
+        <div class="room-create">
+          <input class="input" id="newRoomInput" placeholder="New room name..." />
+          <button class="btn primary" id="createRoomBtn">Create</button>
+        </div>
+        <div class="room-list" id="roomList"></div>
+      </aside>
+      <section class="chat-pane" id="chatPane">
+        <div class="admin-bar" id="adminBar">
+          <button class="btn warn" id="forceHomeBothBtn">Force Home (Both)</button>
+          <button class="btn" id="unlockRoomBtn">Unlock Room</button>
+          <button class="btn" id="copyInviteBtn">Copy Room Link</button>
+          <select class="input" id="expirySelect" style="width:auto;">
+            <option value="0">Expiry: Never</option>
+            <option value="3600000">1 Hour</option>
+            <option value="86400000">24 Hours</option>
+            <option value="604800000">7 Days</option>
+          </select>
+          <button class="btn danger" id="wipeRoomBtn">Wipe Both Sides</button>
+        </div>
+        <div class="messages" id="messagesList"></div>
+        <div class="reply-banner" id="replyBanner"><span id="replyPreviewText"></span><button class="btn" id="cancelReplyBtn">✕</button></div>
+        <div class="composer">
+          <input type="file" id="mediaInput" accept="image/*,video/*" hidden />
+          <button class="btn" id="attachMediaBtn">📎</button>
+          <input class="input" id="msgInput" placeholder="Type a message..." />
+          <button class="btn primary" id="sendMsgBtn">Send</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
   <script>
-    const WALLS = [
-      ["Cosmic Nebula 3D", "radial-gradient(circle at 20% 15%, #0a4d68, #1c103b 55%, #2a081d 100%)"],
-      ["Aurora Horizon", "radial-gradient(circle at 80% 20%, #0f766e, #1e1b4b 60%, #090d16 100%)"],
-      ["Obsidian Neon", "radial-gradient(circle at 50% 0%, #3b0764, #09090b 65%)"],
-      ["Solar Flare", "radial-gradient(circle at 30% 20%, #9a3412, #1f1235 65%)"]
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBDQZlX2-xyjMCwyQEnlkm6dOnhiEKls4U",
+      authDomain: "lifeline-ea872.firebaseapp.com",
+      databaseURL: "https://lifeline-ea872-default-rtdb.firebaseio.com",
+      projectId: "lifeline-ea872",
+      appId: "1:856449787208:web:ea3eae6eecf54d8fbcbf7d"
+    };
+
+    const SECRET_CODE = "274201";
+    const STORAGE_KEY = "vault_os_final_v2";
+    const WALLPAPERS = [
+      "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=80",
+      "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1920&q=80",
+      "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1920&q=80",
+      "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1920&q=80"
     ];
-    let wIdx = 0;
-    function applyWall() {
-      document.getElementById("wall-name").textContent = WALLS[wIdx][0];
-      document.getElementById("phone").style.background = WALLS[wIdx][1];
-    }
-    function nextWall() { wIdx = (wIdx + 1) % WALLS.length; applyWall(); }
-    function prevWall() { wIdx = (wIdx - 1 + WALLS.length) % WALLS.length; applyWall(); }
-    applyWall();
 
-    function tickClock() {
-      const now = new Date();
-      const hm = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-      document.getElementById("sb-time").textContent = hm;
-      document.getElementById("big-time").textContent = hm;
-      document.getElementById("big-date").textContent = now.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
-      document.getElementById("cal-text").textContent = now.toDateString();
-    }
-    tickClock(); setInterval(tickClock, 15000);
+    const params = new URLSearchParams(location.search);
+    const invitedRoom = params.get("room");
+    let state = {
+      isAdmin: !invitedRoom,
+      role: invitedRoom ? "guest" : "admin",
+      clientId: "u_" + Math.random().toString(36).slice(2, 9),
+      wallpaperIndex: 0,
+      activeRoomId: invitedRoom || "general",
+      lastSeenByRoom: {},
+      rooms: { general: { id: "general", name: "Main Room", expiresAt: 0, locked: false, lastPanicAt: 0, typing: {}, presence: {}, messages: [] } },
+      offlineQueue: []
+    };
 
-    function showScreen(id) {
-      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
-      document.getElementById(id).classList.add("active");
-      updateQuotaLabels();
-    }
-
-    /* Calculator */
-    let cExpr = "";
-    function cPress(v) { cExpr += v; document.getElementById("calc-disp").textContent = cExpr || "0"; }
-    function cClear() { cExpr = ""; document.getElementById("calc-disp").textContent = "0"; }
-    function cBack() { cExpr = cExpr.slice(0, -1); document.getElementById("calc-disp").textContent = cExpr || "0"; }
-    function cEval() {
-      if (cExpr === "274201") { cClear(); showScreen("scr-vault"); return; }
-      if (cExpr === "0000") { cClear(); showScreen("scr-decoy"); return; }
-      try {
-        cExpr = String(Function('"use strict";return(' + cExpr + ')')());
-        document.getElementById("calc-disp").textContent = cExpr;
-      } catch {
-        document.getElementById("calc-disp").textContent = "Error"; cExpr = "";
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (saved) {
+        state = {
+          ...state,
+          ...saved,
+          activeRoomId: invitedRoom || saved.activeRoomId || "general",
+          isAdmin: !invitedRoom,
+          role: invitedRoom ? "guest" : "admin"
+        };
       }
+    } catch {}
+
+    let db = null;
+    let firebaseReady = false;
+    if (FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.startsWith("PASTE_")) {
+      firebase.initializeApp(FIREBASE_CONFIG);
+      db = firebase.database();
+      firebaseReady = true;
     }
 
-    /* Offline 100/day limit + Last Seen + PeerJS */
-    const OFFLINE_LIMIT = 100;
-    let peer = null, conn = null, roomCode = "", isLive = false;
+    const bc = ("BroadcastChannel" in window) ? new BroadcastChannel("vault_final_bus") : null;
+    let replyTarget = null, wallSeed = 1, roomRef = null;
+    const seenPanicByRoom = {};
 
-    function todayKey() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; }
-    function offCount() { return parseInt(localStorage.getItem("pos_off_" + todayKey()) || "0", 10); }
-    function incOff() { localStorage.setItem("pos_off_" + todayKey(), String(offCount() + 1)); updateQuotaLabels(); }
-    function updateQuotaLabels() {
-      const c = offCount();
-      const vq = document.getElementById("v-quota");
-      const cq = document.getElementById("calc-queue-pill");
-      if (vq) vq.textContent = c;
-      if (cq) cq.textContent = `Offline Queue: ${c}/${OFFLINE_LIMIT}`;
-    }
-    updateQuotaLabels();
-
-    function msgsKey(code) { return "pos_msgs_" + code; }
-    function lsKey(code) { return "pos_ls_" + code; }
-    function loadMsgs(code) { try { return JSON.parse(localStorage.getItem(msgsKey(code)) || "[]"); } catch { return []; } }
-    function saveMsgs(code, arr) { localStorage.setItem(msgsKey(code), JSON.stringify(arr)); }
-
-    function setPresence(online, ts) {
-      const el = document.getElementById("chat-presence");
-      if (online) {
-        el.textContent = "Online • Unlimited";
-        el.style.color = "#00d4aa";
-      } else {
-        const last = ts || parseInt(localStorage.getItem(lsKey(roomCode)) || "0", 10);
-        el.textContent = last ? "Last seen " + new Date(last).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Offline • Queue active";
-        el.style.color = "rgba(255,255,255,0.72)";
-      }
+    function saveLocal() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      if (bc) bc.postMessage({ type: "SYNC", rooms: state.rooms, clientId: state.clientId });
     }
 
-    function renderMsgs() {
-      const box = document.getElementById("msgs");
-      box.innerHTML = "";
-      loadMsgs(roomCode).forEach(m => {
-        const div = document.createElement("div");
-        if (m.sys) {
-          div.className = "msg sys";
-          div.textContent = m.text;
-        } else {
-          div.className = "msg " + (m.me ? "me" : "them");
-          const t = new Date(m.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-          const badge = m.me
-            ? (m.status === "seen" ? `<span class="seen">✓✓</span>` : (m.status === "queued" ? `<span class="queued">🕒</span>` : `<span>✓</span>`))
-            : "";
-          div.innerHTML = `<div>${m.text.replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]))}</div><div class="meta">${t} ${badge}</div>`;
+    function triggerRemotePanic(roomId, panicAt) {
+      if (!panicAt || seenPanicByRoom[roomId] === panicAt) return;
+      seenPanicByRoom[roomId] = panicAt;
+      if (state.rooms[roomId]) { state.rooms[roomId].locked = true; state.rooms[roomId].lastPanicAt = panicAt; }
+      saveLocal();
+      if (state.activeRoomId === roomId) instantExitToHome();
+    }
+
+    function bindFirebaseRoom(roomId) {
+      if (!firebaseReady || !db) return;
+      if (roomRef) roomRef.off();
+      roomRef = db.ref("vaultRooms/" + roomId);
+
+      const localRoom = state.rooms[roomId] || { id: roomId, name: "Room " + roomId.slice(0, 6), expiresAt: 0, locked: false, lastPanicAt: 0 };
+      roomRef.child("meta").update({ id: roomId, name: localRoom.name, expiresAt: localRoom.expiresAt || 0 });
+
+      const presRef = roomRef.child("presence/" + state.clientId);
+      presRef.set({ online: true, role: state.role, lastSeen: firebase.database.ServerValue.TIMESTAMP });
+      presRef.onDisconnect().set({ online: false, role: state.role, lastSeen: firebase.database.ServerValue.TIMESTAMP });
+
+      roomRef.on("value", (snap) => {
+        const val = snap.val();
+        if (!val) {
+          state.rooms[roomId] = { id: roomId, name: localRoom.name, expiresAt: 0, locked: false, lastPanicAt: 0, typing: {}, presence: {}, messages: [] };
+          renderRooms(); renderMessages();
+          return;
         }
-        box.appendChild(div);
+        const msgs = val.messages ? Object.values(val.messages).sort((a, b) => (a.ts || 0) - (b.ts || 0)) : [];
+        const locked = Boolean(val.panicLock?.locked);
+        const panicAt = Number(val.panicLock?.at || 0);
+        const triggeredBy = val.panicLock?.by || "";
+
+        state.rooms[roomId] = {
+          id: roomId,
+          name: val.meta?.name || localRoom.name,
+          expiresAt: val.meta?.expiresAt || 0,
+          locked,
+          lastPanicAt: panicAt,
+          typing: val.typing || {},
+          presence: val.presence || {},
+          messages: msgs
+        };
+
+        if (locked && panicAt && triggeredBy !== state.clientId) {
+          triggerRemotePanic(roomId, panicAt);
+          return;
+        }
+
+        if (document.getElementById("vaultApp").classList.contains("active")) {
+          markRoomReadRemote(roomId, msgs);
+        }
+        saveLocal();
+        renderRooms();
+        renderMessages();
+      });
+    }
+
+    function markRoomReadRemote(roomId, msgs) {
+      const maxTs = msgs.reduce((m, x) => Math.max(m, Number(x.ts) || 0), 0);
+      state.lastSeenByRoom[roomId] = Math.max(Number(state.lastSeenByRoom[roomId]) || 0, maxTs);
+      if (!firebaseReady || !db) return;
+      msgs.forEach(m => {
+        if (m.senderId && m.senderId !== state.clientId && m.status !== "read" && m.id) {
+          db.ref(`vaultRooms/${roomId}/messages/${m.id}/status`).set("read");
+        }
+      });
+    }
+
+    function setWallpaper(url) { document.documentElement.style.setProperty("--wall", `url("${url}")`); }
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("clockTime").textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      document.getElementById("clockDate").textContent = now.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+    }
+    function instantExitToHome() {
+      document.querySelectorAll(".overlay").forEach(el => el.classList.remove("active"));
+      document.title = "Calendar";
+      if (firebaseReady && db) db.ref(`vaultRooms/${state.activeRoomId}/presence/${state.clientId}`).update({ online: false, lastSeen: Date.now() });
+    }
+    function openOverlay(id) {
+      document.querySelectorAll(".overlay").forEach(el => el.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+    }
+    function launchRealApp(app) {
+      const links = {
+        youtube: ["vnd.youtube://", "https://m.youtube.com"],
+        instagram: ["instagram://app", "https://www.instagram.com"],
+        whatsapp: ["whatsapp://send", "https://web.whatsapp.com"]
+      };
+      const [scheme, fallback] = links[app] || [];
+      if (!scheme) return;
+      const t = Date.now();
+      location.href = scheme;
+      setTimeout(() => { if (Date.now() - t < 1800) window.open(fallback, "_blank", "noopener,noreferrer"); }, 900);
+    }
+
+    const calGrid = document.getElementById("calendarGrid");
+    for (let d = 1; d <= 30; d++) { const c = document.createElement("div"); c.className = "cal-cell"; c.textContent = d; calGrid.appendChild(c); }
+
+    let calcExpr = "";
+    const calcDisplay = document.getElementById("calcDisplay");
+    const calcKeys = document.getElementById("calcKeys");
+    ["C","⌫","/","*","7","8","9","-","4","5","6","+","1","2","3","=","0","00",".",""].forEach(k => {
+      if (!k) return;
+      const b = document.createElement("button");
+      b.className = "calc-key" + (["/","*","-","+"].includes(k) ? " op" : "") + (k === "=" ? " eq" : "");
+      b.textContent = k;
+      b.onclick = () => {
+        if (k === "C") { calcExpr = ""; calcDisplay.textContent = "0"; return; }
+        if (k === "⌫") { calcExpr = calcExpr.slice(0, -1); calcDisplay.textContent = calcExpr || "0"; return; }
+        if (k === "=") {
+          if (calcExpr === SECRET_CODE) { calcExpr = ""; calcDisplay.textContent = "0"; openVault(); return; }
+          try { const v = Function('"use strict";return (' + calcExpr + ')')(); calcDisplay.textContent = String(v); calcExpr = String(v); }
+          catch { calcDisplay.textContent = "Error"; calcExpr = ""; }
+          return;
+        }
+        calcExpr += k; calcDisplay.textContent = calcExpr;
+      };
+      calcKeys.appendChild(b);
+    });
+
+    function renderGallery() {
+      const g = document.getElementById("galleryGrid"); g.innerHTML = "";
+      WALLPAPERS.forEach(url => {
+        const img = document.createElement("img"); img.src = url; img.loading = "lazy";
+        img.onclick = () => { setWallpaper(url); instantExitToHome(); };
+        g.appendChild(img);
+      });
+    }
+    document.getElementById("oneClickWallBtn").onclick = () => {
+      state.wallpaperIndex = (state.wallpaperIndex + 1) % WALLPAPERS.length;
+      setWallpaper(WALLPAPERS[state.wallpaperIndex]); saveLocal();
+    };
+    document.getElementById("openGalleryWallBtn").onclick = () => { renderGallery(); openOverlay("galleryApp"); };
+    document.getElementById("moreWallsBtn").onclick = () => {
+      wallSeed += 1;
+      WALLPAPERS.push(`https://picsum.photos/seed/vault_${wallSeed}_${Date.now()}/1080/1920`);
+      renderGallery();
+    };
+
+    function openVault() {
+      const room = state.rooms[state.activeRoomId];
+      if (!state.isAdmin && room?.locked) { instantExitToHome(); return; }
+      openOverlay("vaultApp");
+      document.getElementById("adminBar").style.display = state.isAdmin ? "flex" : "none";
+      bindFirebaseRoom(state.activeRoomId);
+      markRoomReadRemote(state.activeRoomId, room?.messages || []);
+      saveLocal();
+      renderRooms(); renderMessages();
+    }
+
+    function getUnreadCount(room) {
+      const lastSeen = Number(state.lastSeenByRoom[room.id]) || 0;
+      return (room.messages || []).filter(m => m.senderId !== state.clientId && (Number(m.ts) || 0) > lastSeen && !m.deletedForEveryone).length;
+    }
+
+    function renderRooms() {
+      const list = document.getElementById("roomList"); list.innerHTML = "";
+      Object.values(state.rooms).forEach(room => {
+        const d = document.createElement("div");
+        d.className = "room-card" + (room.id === state.activeRoomId ? " active" : "");
+        const last = room.messages?.[room.messages.length - 1];
+        const lockTag = room.locked ? " · 🔒 Locked" : "";
+        const unread = room.id === state.activeRoomId ? 0 : getUnreadCount(room);
+        const badge = unread > 0 ? `<span class="unread-badge">${unread} new</span>` : "";
+        d.innerHTML = `<strong>${esc(room.name)}${lockTag}</strong>${badge}<div style="font-size:11px;color:var(--muted);">${last ? esc((last.senderRole === "guest" ? "Guest: " : "") + (last.text || "[Media]")) : "No messages"}</div>`;
+        d.onclick = () => {
+          if (!state.isAdmin && room.locked) { instantExitToHome(); return; }
+          state.activeRoomId = room.id;
+          markRoomReadRemote(room.id, room.messages || []);
+          saveLocal(); bindFirebaseRoom(room.id); renderRooms(); renderMessages();
+        };
+        list.appendChild(d);
+      });
+    }
+
+    function renderMessages() {
+      const room = state.rooms[state.activeRoomId];
+      if (!room) return;
+      document.getElementById("activeRoomTitle").textContent = room.name + (room.locked ? " 🔒" : "");
+      if (room.expiresAt && Date.now() > room.expiresAt && state.isAdmin && firebaseReady && db) {
+        db.ref("vaultRooms/" + room.id + "/messages").remove();
+      }
+      const others = Object.entries(room.presence || {}).filter(([id]) => id !== state.clientId);
+      const anyOnline = others.some(([, p]) => p.online);
+      const typing = Object.entries(room.typing || {}).filter(([id, v]) => id !== state.clientId && v).length;
+      const lastTs = others.reduce((m, [, p]) => Math.max(m, Number(p.lastSeen) || 0), 0);
+      const modeTag = firebaseReady ? "Firebase Live" : "Local Mode";
+      document.getElementById("presenceText").textContent = `${modeTag} · ${typing ? "Typing..." : (anyOnline ? "Online" : (lastTs ? "Last seen " + new Date(lastTs).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}) : "Offline · Guest msgs saved"))}`;
+
+      const box = document.getElementById("messagesList"); box.innerHTML = "";
+      (room.messages || []).forEach(m => {
+        const el = document.createElement("div");
+        el.className = "msg" + (m.senderId === state.clientId ? " me" : "");
+        let h = "";
+        if (m.senderId !== state.clientId) {
+          h += `<div class="msg-sender">${m.senderRole === "guest" ? "Guest (Saved)" : "Admin"}</div>`;
+        }
+        if (m.replyTo) h += `<div class="reply-quote">${esc(m.replyTo)}</div>`;
+        if (m.deletedForEveryone) h += `<em style="color:var(--muted);">Message deleted by admin</em>`;
+        else {
+          if (m.text) h += `<div>${esc(m.text)}</div>`;
+          if (m.mediaType === "image" && m.mediaData) h += `<img class="msg-media-img" src="${m.mediaData}" />`;
+          if (m.mediaType === "video" && m.mediaData) h += `<video class="msg-media-vid" controls src="${m.mediaData}"></video>`;
+        }
+        const tick = m.senderId === state.clientId ? (m.status === "read" ? '<span style="color:#38bdf8;">✓✓</span>' : m.status === "delivered" ? '✓✓' : '✓') : "";
+        h += `<div class="msg-meta">${m.edited ? "<span>edited</span>" : ""}<span>${new Date(m.ts || Date.now()).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</span>${tick}</div>`;
+        if (state.isAdmin && !m.deletedForEveryone) {
+          h += `<div class="msg-actions"><button data-act="reply" data-id="${m.id}">Reply</button><button data-act="edit" data-id="${m.id}">Edit</button><button data-act="del" data-id="${m.id}">Delete</button></div>`;
+        }
+        el.innerHTML = h; box.appendChild(el);
       });
       box.scrollTop = box.scrollHeight;
     }
 
-    function initPeer(id, cb) {
-      if (peer) { try { peer.destroy(); } catch {} }
-      peer = id ? new Peer(id) : new Peer();
-      peer.on("open", () => cb && cb());
-      peer.on("connection", c => attachConn(c));
+    function triggerForceHomeBoth() {
+      const roomId = state.activeRoomId;
+      const panicAt = Date.now();
+      if (state.rooms[roomId]) { state.rooms[roomId].locked = true; state.rooms[roomId].lastPanicAt = panicAt; }
+      seenPanicByRoom[roomId] = panicAt;
+      if (firebaseReady && db) db.ref(`vaultRooms/${roomId}/panicLock`).set({ locked: true, at: panicAt, by: state.clientId });
+      if (bc) bc.postMessage({ type: "FORCE_HOME", roomId, panicAt, clientId: state.clientId });
+      saveLocal(); instantExitToHome();
     }
 
-    function attachConn(c) {
-      conn = c;
-      c.on("open", () => {
-        isLive = true;
-        setPresence(true);
-        // Flush offline queued messages
-        const arr = loadMsgs(roomCode);
-        let changed = false;
-        arr.forEach(m => {
-          if (m.me && m.status === "queued") {
-            c.send({ type: "chat", id: m.id, text: m.text, ts: m.ts });
-            m.status = "sent";
-            changed = true;
-          }
-        });
-        if (changed) { saveMsgs(roomCode, arr); renderMsgs(); }
-        // Ack seen
-        const ids = arr.filter(m => !m.me && m.id).map(m => m.id);
-        if (ids.length) c.send({ type: "seen", ids });
-      });
-      c.on("data", d => {
-        if (!d) return;
-        if (d.type === "chat") {
-          const arr = loadMsgs(roomCode);
-          if (!arr.some(x => x.id === d.id)) {
-            arr.push({ id: d.id, text: d.text, ts: d.ts, me: false });
-            saveMsgs(roomCode, arr);
-            renderMsgs();
-          }
-          if (conn && conn.open) conn.send({ type: "seen", ids: [d.id] });
-        } else if (d.type === "seen") {
-          const arr = loadMsgs(roomCode);
-          arr.forEach(m => { if (m.me && d.ids.includes(m.id)) m.status = "seen"; });
-          saveMsgs(roomCode, arr);
-          renderMsgs();
-        }
-      });
-      c.on("close", () => {
-        isLive = false;
-        const ts = Date.now();
-        localStorage.setItem(lsKey(roomCode), String(ts));
-        setPresence(false, ts);
-      });
-    }
+    document.getElementById("forceHomeBothBtn").onclick = () => { if (state.isAdmin) triggerForceHomeBoth(); };
+    document.getElementById("homeBothTopBtn").onclick = () => { if (state.isAdmin) triggerForceHomeBoth(); else instantExitToHome(); };
 
-    function createRoom() {
-      roomCode = "V" + Math.floor(100000 + Math.random() * 900000);
-      document.getElementById("room-code-out").textContent = "Code: " + roomCode;
-      document.getElementById("chat-room-title").textContent = "Room: " + roomCode;
-      renderMsgs(); setPresence(false); showScreen("scr-chat");
-      initPeer(roomCode, () => {
-        const arr = loadMsgs(roomCode);
-        arr.push({ sys: true, text: "Room ready: " + roomCode, ts: Date.now() });
-        saveMsgs(roomCode, arr); renderMsgs();
-      });
-    }
+    document.getElementById("unlockRoomBtn").onclick = () => {
+      if (!state.isAdmin) return;
+      const roomId = state.activeRoomId;
+      if (state.rooms[roomId]) state.rooms[roomId].locked = false;
+      if (firebaseReady && db) db.ref(`vaultRooms/${roomId}/panicLock`).set({ locked: false, at: Date.now(), by: state.clientId });
+      saveLocal(); renderRooms(); renderMessages();
+    };
 
-    function joinRoom() {
-      const code = (document.getElementById("join-code").value || "").trim().toUpperCase();
-      if (!code) return;
-      roomCode = code;
-      document.getElementById("chat-room-title").textContent = "Room: " + roomCode;
-      renderMsgs(); setPresence(false); showScreen("scr-chat");
-      initPeer(null, () => attachConn(peer.connect(code, { reliable: true })));
-    }
-
-    function sendMsg() {
-      const inp = document.getElementById("msg-inp");
-      const text = inp.value.trim();
-      if (!text || !roomCode) return;
-      const id = "m_" + Date.now() + "_" + Math.floor(Math.random() * 9999);
-      const ts = Date.now();
-      const arr = loadMsgs(roomCode);
-
-      if (isLive && conn && conn.open) {
-        arr.push({ id, text, ts, me: true, status: "sent" });
-        conn.send({ type: "chat", id, text, ts });
-      } else {
-        if (offCount() >= OFFLINE_LIMIT) {
-          alert("Aaj ki 100 offline messages limit poori ho gayi hai.");
-          return;
-        }
-        incOff();
-        arr.push({ id, text, ts, me: true, status: "queued" });
+    document.getElementById("messagesList").onclick = (e) => {
+      const btn = e.target.closest("button[data-act]");
+      if (!btn || !state.isAdmin) return;
+      const room = state.rooms[state.activeRoomId];
+      const msg = room?.messages?.find(x => x.id === btn.dataset.id);
+      if (!msg) return;
+      if (btn.dataset.act === "reply") {
+        replyTarget = msg;
+        document.getElementById("replyPreviewText").textContent = "Replying to: " + (msg.text || "[Media]");
+        document.getElementById("replyBanner").classList.add("active");
+      } else if (btn.dataset.act === "edit") {
+        const next = prompt("Edit message:", msg.text || "");
+        if (next === null) return;
+        msg.text = next; msg.edited = true;
+        if (firebaseReady && db) db.ref(`vaultRooms/${room.id}/messages/${msg.id}`).update({ text: next, edited: true });
+        saveLocal(); renderMessages();
+      } else if (btn.dataset.act === "del") {
+        msg.deletedForEveryone = true; msg.mediaData = "";
+        if (firebaseReady && db) db.ref(`vaultRooms/${room.id}/messages/${msg.id}`).update({ deletedForEveryone: true, mediaData: "" });
+        saveLocal(); renderMessages();
       }
-      saveMsgs(roomCode, arr);
-      renderMsgs();
-      inp.value = "";
+    };
+
+    document.getElementById("cancelReplyBtn").onclick = () => { replyTarget = null; document.getElementById("replyBanner").classList.remove("active"); };
+
+    function sendMessage({ text = "", mediaType = null, mediaData = null }) {
+      const room = state.rooms[state.activeRoomId];
+      if (!room || (!text.trim() && !mediaData)) return;
+      const id = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+      const msg = {
+        id, senderId: state.clientId, senderRole: state.role, text: text.trim(), mediaType, mediaData,
+        replyTo: replyTarget ? (replyTarget.text || "[Media]") : null,
+        ts: Date.now(), status: navigator.onLine ? "delivered" : "queued", edited: false, deletedForEveryone: false
+      };
+      room.messages = room.messages || [];
+      room.messages.push(msg);
+      replyTarget = null; document.getElementById("replyBanner").classList.remove("active");
+      if (firebaseReady && db && navigator.onLine) db.ref(`vaultRooms/${room.id}/messages/${id}`).set(msg);
+      else state.offlineQueue.push({ roomId: room.id, msg });
+      saveLocal(); renderRooms(); renderMessages();
     }
+
+    function flushOfflineQueue() {
+      if (!navigator.onLine || !state.offlineQueue.length) return;
+      const pending = [...state.offlineQueue];
+      state.offlineQueue = [];
+      pending.forEach(({ roomId, msg }) => {
+        msg.status = "delivered";
+        if (firebaseReady && db) db.ref(`vaultRooms/${roomId}/messages/${msg.id}`).set(msg);
+      });
+      saveLocal(); renderMessages();
+    }
+
+    document.getElementById("sendMsgBtn").onclick = () => { const i = document.getElementById("msgInput"); sendMessage({ text: i.value }); i.value = ""; };
+    document.getElementById("msgInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("sendMsgBtn").click();
+      if (firebaseReady && db) {
+        db.ref(`vaultRooms/${state.activeRoomId}/typing/${state.clientId}`).set(true);
+        clearTimeout(window._t);
+        window._t = setTimeout(() => db.ref(`vaultRooms/${state.activeRoomId}/typing/${state.clientId}`).set(false), 1200);
+      }
+    });
+
+    document.getElementById("attachMediaBtn").onclick = () => document.getElementById("mediaInput").click();
+    document.getElementById("mediaInput").onchange = (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      if (f.type.startsWith("image/")) {
+        const r = new FileReader();
+        r.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement("canvas");
+            const s = Math.min(1, 800 / Math.max(img.width, img.height));
+            c.width = img.width * s; c.height = img.height * s;
+            c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+            sendMessage({ mediaType: "image", mediaData: c.toDataURL("image/jpeg", 0.72) });
+          };
+          img.src = r.result;
+        };
+        r.readAsDataURL(f);
+      } else if (f.type.startsWith("video/")) {
+        if (f.size > 4 * 1024 * 1024) { alert("Keep video under 4 MB for Realtime DB."); return; }
+        const r = new FileReader();
+        r.onload = () => sendMessage({ mediaType: "video", mediaData: r.result });
+        r.readAsDataURL(f);
+      }
+      e.target.value = "";
+    };
+
+    document.getElementById("createRoomBtn").onclick = () => {
+      const name = document.getElementById("newRoomInput").value.trim(); if (!name) return;
+      const id = "room_" + Math.random().toString(36).slice(2, 9);
+      state.rooms[id] = { id, name, expiresAt: 0, locked: false, lastPanicAt: 0, typing: {}, presence: {}, messages: [] };
+      state.activeRoomId = id;
+      document.getElementById("newRoomInput").value = "";
+      saveLocal(); bindFirebaseRoom(id); renderRooms(); renderMessages();
+    };
+    document.getElementById("copyInviteBtn").onclick = () => {
+      const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(state.activeRoomId)}`;
+      navigator.clipboard?.writeText(url); alert("Invite link copied:\n" + url);
+    };
+    document.getElementById("expirySelect").onchange = (e) => {
+      if (!state.isAdmin) return;
+      const expiresAt = Number(e.target.value) ? Date.now() + Number(e.target.value) : 0;
+      state.rooms[state.activeRoomId].expiresAt = expiresAt;
+      if (firebaseReady && db) db.ref(`vaultRooms/${state.activeRoomId}/meta/expiresAt`).set(expiresAt);
+      saveLocal();
+    };
+    document.getElementById("wipeRoomBtn").onclick = () => {
+      if (!state.isAdmin || !confirm("Wipe messages on BOTH sides?")) return;
+      state.rooms[state.activeRoomId].messages = [];
+      if (firebaseReady && db) db.ref(`vaultRooms/${state.activeRoomId}/messages`).remove();
+      saveLocal(); renderMessages();
+    };
+
+    document.querySelectorAll("[data-open]").forEach(el => el.onclick = () => openOverlay(el.dataset.open));
+    document.querySelectorAll("[data-launch]").forEach(el => el.onclick = () => launchRealApp(el.dataset.launch));
+    document.querySelectorAll("[data-home]").forEach(el => el.onclick = instantExitToHome);
+    document.getElementById("instantExitBtn").onclick = instantExitToHome;
+    document.getElementById("toggleRoomsBtn").onclick = () => {
+      document.getElementById("roomsSidebar").classList.toggle("hidden-mobile");
+      document.getElementById("chatPane").classList.toggle("hidden-mobile");
+    };
+
+    document.addEventListener("visibilitychange", () => { if (document.hidden) instantExitToHome(); });
+    window.addEventListener("online", () => { document.getElementById("netStatus").textContent = "Online"; flushOfflineQueue(); });
+    window.addEventListener("offline", () => { document.getElementById("netStatus").textContent = "Offline"; });
+    if (bc) {
+      bc.onmessage = (ev) => {
+        if (ev.data?.type === "FORCE_HOME" && ev.data.clientId !== state.clientId) { triggerRemotePanic(ev.data.roomId, ev.data.panicAt); return; }
+        if (ev.data?.type === "SYNC" && ev.data.clientId !== state.clientId) { state.rooms = ev.data.rooms; renderRooms(); renderMessages(); }
+      };
+    }
+
+    function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+
+    setWallpaper(WALLPAPERS[state.wallpaperIndex % WALLPAPERS.length]);
+    updateClock(); setInterval(updateClock, 10000);
+    document.getElementById("netStatus").textContent = navigator.onLine ? "Online" : "Offline";
+    document.getElementById("roleBadge").textContent = state.isAdmin ? "Admin Ready" : "Guest OS";
+    if (invitedRoom) openVault();
   </script>
 </body>
 </html>
